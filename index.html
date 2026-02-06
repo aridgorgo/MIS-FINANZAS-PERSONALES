@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control Financiero Multi-Moneda</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #1a5fb4;
+            --secondary: #26a269;
+            --danger: #c01c28;
+            --warning: #f5c211;
+            --light: #f6f5f4;
+            --dark: #241f31;
+            --gray: #deddda;
+            --usd-color: #0d9d58;
+            --bob-color: #1a5fb4;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f0f0f0;
+            color: var(--dark);
+            line-height: 1.6;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 30px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .config-moneda {
+            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .moneda-selector {
+            padding: 8px 15px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .tasa-cambio {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.9rem;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card h3 {
+            font-size: 1.2rem;
+            color: var(--primary);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .card .amount {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--dark);
+        }
+        
+        .card.positive {
+            border-left: 5px solid var(--secondary);
+        }
+        
+        .card.negative {
+            border-left: 5px solid var(--danger);
+        }
+        
+        .card.warning {
+            border-left: 5px solid var(--warning);
+        }
+        
+        .currency {
+            font-weight: normal;
+            font-size: 1.5rem;
+        }
+        
+        .currency-bob {
+            color: var(--bob-color);
+        }
+        
+        .currency-usd {
+            color: var(--usd-color);
+        }
+        
+        .tabs {
+            display: flex;
+            background: white;
+            border-radius: 10px 10px 0 0;
+            overflow: hidden;
+            margin-bottom: 0;
+        }
+        
+        .tab {
+            padding: 15px 20px;
+            background: var(--gray);
+            border: none;
+            cursor: pointer;
+            flex: 1;
+            text-align: center;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+        
+        .tab:hover {
+            background: #d3d2cf;
+        }
+        
+        .tab.active {
+            background: white;
+            color: var(--primary);
+        }
+        
+        .tab-content {
+            display: none;
+            background: white;
+            padding: 25px;
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            margin-bottom: 30px;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--gray);
+        }
+        
+        th {
+            background-color: #f8f8f8;
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
+        tr:hover {
+            background-color: #f9f9f9;
+        }
+        
+        .status {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .status.deuda {
+            background-color: #ffcdd2;
+            color: #b71c1c;
+        }
+        
+        .status.prestamo {
+            background-color: #c8e6c9;
+            color: #1b5e20;
+        }
+        
+        .badge-moneda {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 5px;
+        }
+        
+        .badge-bob {
+            background-color: #e3f2fd;
+            color: var(--bob-color);
+        }
+        
+        .badge-usd {
+            background-color: #e8f5e9;
+            color: var(--usd-color);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--gray);
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: background 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn:hover {
+            background-color: #0d4a9e;
+        }
+        
+        .btn-success {
+            background-color: var(--secondary);
+        }
+        
+        .btn-success:hover {
+            background-color: #1e8a4c;
+        }
+        
+        .btn-danger {
+            background-color: var(--danger);
+        }
+        
+        .btn-danger:hover {
+            background-color: #a51a23;
+        }
+        
+        .btn-warning {
+            background-color: var(--warning);
+            color: var(--dark);
+        }
+        
+        .btn-warning:hover {
+            background-color: #e0b10e;
+        }
+        
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.85rem;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+        
+        .action-cell {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .edit-btn, .delete-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 5px;
+        }
+        
+        .edit-btn {
+            color: var(--primary);
+        }
+        
+        .edit-btn:hover {
+            color: #0d4a9e;
+        }
+        
+        .delete-btn {
+            color: var(--danger);
+        }
+        
+        .delete-btn:hover {
+            color: #a51a23;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--dark);
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid var(--gray);
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            .summary-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            th, td {
+                padding: 8px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-chart-line"></i> Control Financiero Multi-Moneda</h1>
+            <p>Gestiona tus finanzas en Bolivianos (BOB) y Dólares (USD)</p>
+            <div class="config-moneda">
+                <div class="tasa-cambio">
+                    <span id="tasa-actual">1 USD = 6.96 BOB</span>
+                </div>
+                <select class="moneda-selector" id="moneda-base">
+                    <option value="BOB">Ver en BOB</option>
+                    <option value="USD">Ver en USD</option>
+                </select>
+            </div>
+        </header>
+        
+        <div class="summary-cards">
+            <div class="card positive">
+                <h3><i class="fas fa-wallet"></i> Saldo Total</h3>
+                <div class="amount" id="saldo-total">0.00 <span class="currency currency-bob">BOB</span></div>
+                <p id="saldo-total-usd">0.00 USD</p>
+            </div>
+            
+            <div class="card">
+                <h3><i class="fas fa-university"></i> Cuentas Bancarias</h3>
+                <div class="amount" id="saldo-bancos">0.00 <span class="currency currency-bob">BOB</span></div>
+                <p id="saldo-bancos-usd">0.00 USD</p>
+            </div>
+            
+            <div class="card warning">
+                <h3><i class="fas fa-hand-holding-usd"></i> Deudas Activas</h3>
+                <div class="amount" id="total-deudas">0.00 <span class="currency currency-bob">BOB</span></div>
+                <p id="total-deudas-usd">0.00 USD</p>
+            </div>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" data-tab="cuentas"><i class="fas fa-credit-card"></i> Cuentas</button>
+            <button class="tab" data-tab="deudas"><i class="fas fa-exchange-alt"></i> Deudas y Préstamos</button>
+            <button class="tab" data-tab="movimientos"><i class="fas fa-list-alt"></i> Movimientos</button>
+        </div>
+        
+        <div id="cuentas" class="tab-content active">
+            <div class="section-header">
+                <h2><i class="fas fa-credit-card"></i> Mis Cuentas y Billeteras</h2>
+                <button class="btn btn-success" id="agregar-cuenta-btn">
+                    <i class="fas fa-plus"></i> Agregar Cuenta
+                </button>
+            </div>
+            <p>Aquí puedes ver todas tus cuentas bancarias y billeteras digitales.</p>
+            <table id="tabla-cuentas">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th>Moneda</th>
+                        <th>Saldo</th>
+                        <th>Saldo en BOB</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-cuentas">
+                    <!-- Las cuentas se cargarán aquí con JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="deudas" class="tab-content">
+            <div class="section-header">
+                <h2><i class="fas fa-exchange-alt"></i> Deudas y Préstamos</h2>
+                <button class="btn btn-success" id="agregar-deuda-btn">
+                    <i class="fas fa-plus"></i> Agregar Deuda/Préstamo
+                </button>
+            </div>
+            <p>Registro de dinero que debes o que te deben.</p>
+            <table id="tabla-deudas">
+                <thead>
+                    <tr>
+                        <th>Descripción</th>
+                        <th>Tipo</th>
+                        <th>Persona/Entidad</th>
+                        <th>Monto</th>
+                        <th>Moneda</th>
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-deudas">
+                    <!-- Las deudas se cargarán aquí con JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="movimientos" class="tab-content">
+            <div class="section-header">
+                <h2><i class="fas fa-list-alt"></i> Movimientos Recientes</h2>
+                <button class="btn btn-success" id="agregar-movimiento-btn">
+                    <i class="fas fa-plus"></i> Agregar Movimiento
+                </button>
+            </div>
+            <p>Historial de todos los movimientos financieros.</p>
+            <table id="tabla-movimientos">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Descripción</th>
+                        <th>Categoría</th>
+                        <th>Monto</th>
+                        <th>Moneda</th>
+                        <th>Cuenta</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-movimientos">
+                    <!-- Los movimientos se cargarán aquí con JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="action-buttons">
+            <button class="btn btn-warning" id="exportar-excel">
+                <i class="fas fa-file-excel"></i> Exportar a Excel
+            </button>
+            <button class="btn" id="configurar-tasa">
+                <i class="fas fa-cog"></i> Configurar Tasa de Cambio
+            </button>
+            <button class="btn" id="reiniciar-datos">
+                <i class="fas fa-redo"></i> Reiniciar Datos
+            </button>
+        </div>
+        
+        <footer>
+            <p>Sistema de Control Financiero Multi-Moneda | Tasa de cambio actual: <span id="tasa-footer">1 USD = 6.96 BOB</span></p>
+            <p>© 2023 - Desarrollado para gestión financiera personal</p>
+        </footer>
+    </div>
+
+    <!-- Modal para agregar/editar cuentas -->
+    <div class="modal" id="modal-cuenta">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="titulo-modal-cuenta">Agregar Nueva Cuenta</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="nombre-cuenta">Nombre de la cuenta:</label>
+                <input type="text" id="nombre-cuenta" placeholder="Ej: Banco Mercantil, Billetera Móvil, etc.">
+            </div>
+            <div class="form-group">
+                <label for="tipo-cuenta">Tipo de cuenta:</label>
+                <select id="tipo-cuenta">
+                    <option value="bancaria">Cuenta bancaria</option>
+                    <option value="digital">Billetera digital</option>
+                    <option value="efectivo">Efectivo</option>
+                    <option value="inversion">Inversión</option>
+                    <option value="otro">Otro</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="moneda-cuenta">Moneda:</label>
+                <select id="moneda-cuenta">
+                    <option value="BOB">Bolivianos (BOB)</option>
+                    <option value="USD">Dólares (USD)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="saldo-cuenta">Saldo inicial:</label>
+                <input type="number" id="saldo-cuenta" placeholder="0.00" step="0.01">
+            </div>
+            <button class="btn btn-success" id="guardar-cuenta">
+                <i class="fas fa-save"></i> Guardar Cuenta
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar deudas -->
+    <div class="modal" id="modal-deuda">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="titulo-modal-deuda">Agregar Deuda/Préstamo</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="descripcion-deuda">Descripción:</label>
+                <input type="text" id="descripcion-deuda" placeholder="Ej: Préstamo a Juan, Deuda con tienda, etc.">
+            </div>
+            <div class="form-group">
+                <label for="tipo-deuda">Tipo:</label>
+                <select id="tipo-deuda">
+                    <option value="debo">Yo debo</option>
+                    <option value="me-deben">Me deben</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="persona-deuda">Persona/Entidad:</label>
+                <input type="text" id="persona-deuda" placeholder="Ej: Juan Pérez, Supermercado ABC, etc.">
+            </div>
+            <div class="form-group">
+                <label for="moneda-deuda">Moneda:</label>
+                <select id="moneda-deuda">
+                    <option value="BOB">Bolivianos (BOB)</option>
+                    <option value="USD">Dólares (USD)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="monto-deuda">Monto:</label>
+                <input type="number" id="monto-deuda" placeholder="0.00" step="0.01">
+            </div>
+            <div class="form-group">
+                <label for="fecha-deuda">Fecha:</label>
+                <input type="date" id="fecha-deuda">
+            </div>
+            <button class="btn btn-success" id="guardar-deuda">
+                <i class="fas fa-save"></i> Guardar Deuda/Préstamo
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal para agregar/editar movimientos -->
+    <div class="modal" id="modal-movimiento">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="titulo-modal-movimiento">Agregar Movimiento</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="descripcion-movimiento">Descripción:</label>
+                <input type="text" id="descripcion-movimiento" placeholder="Ej: Pago de servicios, Compra en supermercado, etc.">
+            </div>
+            <div class="form-group">
+                <label for="categoria-movimiento">Categoría:</label>
+                <select id="categoria-movimiento">
+                    <option value="ingreso">Ingreso</option>
+                    <option value="gasto">Gasto</option>
+                    <option value="transferencia">Transferencia</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="moneda-movimiento">Moneda:</label>
+                <select id="moneda-movimiento">
+                    <option value="BOB">Bolivianos (BOB)</option>
+                    <option value="USD">Dólares (USD)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="monto-movimiento">Monto:</label>
+                <input type="number" id="monto-movimiento" placeholder="0.00" step="0.01">
+            </div>
+            <div class="form-group">
+                <label for="cuenta-movimiento">Cuenta asociada:</label>
+                <select id="cuenta-movimiento">
+                    <!-- Las cuentas se cargarán con JavaScript -->
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="fecha-movimiento">Fecha:</label>
+                <input type="date" id="fecha-movimiento">
+            </div>
+            <button class="btn btn-success" id="guardar-movimiento">
+                <i class="fas fa-save"></i> Guardar Movimiento
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal para configurar tasa de cambio -->
+    <div class="modal" id="modal-tasa">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configurar Tasa de Cambio</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="form-group">
+                <label for="tasa-usd-bob">1 USD equivale a:</label>
+                <input type="number" id="tasa-usd-bob" placeholder="6.96" step="0.01" value="6.96">
+                <span>BOB</span>
+            </div>
+            <p class="info-tasa">Esta tasa se usa para convertir entre USD y BOB en todos los cálculos.</p>
+            <button class="btn btn-success" id="guardar-tasa">
+                <i class="fas fa-save"></i> Guardar Tasa
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Configuración inicial
+        let config = {
+            monedaBase: 'BOB',
+            tasaCambio: 6.96, // 1 USD = 6.96 BOB
+            nextId: {
+                cuentas: 4,
+                deudas: 3,
+                movimientos: 5
+            }
+        };
+
+        // Datos iniciales de ejemplo
+        let cuentas = [
+            { id: 1, nombre: "Banco Mercantil BOB", tipo: "bancaria", moneda: "BOB", saldo: 12500.50 },
+            { id: 2, nombre: "Banco Mercantil USD", tipo: "bancaria", moneda: "USD", saldo: 1500.00 },
+            { id: 3, nombre: "Billetera Móvil", tipo: "digital", moneda: "BOB", saldo: 850.75 },
+            { id: 4, nombre: "Efectivo USD", tipo: "efectivo", moneda: "USD", saldo: 200.00 }
+        ];
+        
+        let deudas = [
+            { id: 1, descripcion: "Préstamo personal", tipo: "debo", persona: "Juan Pérez", moneda: "BOB", monto: 2000.00, fecha: "2023-10-15" },
+            { id: 2, descripcion: "Compra a crédito", tipo: "me-deben", persona: "Tienda ABC", moneda: "USD", monto: 500.50, fecha: "2023-10-20" }
+        ];
+        
+        let movimientos = [
+            { id: 1, fecha: "2023-10-25", descripcion: "Pago de sueldo", categoria: "ingreso", moneda: "BOB", monto: 8500.00, cuentaId: 1, tipo: "ingreso" },
+            { id: 2, fecha: "2023-10-24", descripcion: "Supermercado", categoria: "gasto", moneda: "BOB", monto: 350.75, cuentaId: 3, tipo: "gasto" },
+            { id: 3, fecha: "2023-10-23", descripcion: "Pago de luz", categoria: "gasto", moneda: "BOB", monto: 180.30, cuentaId: 1, tipo: "gasto" },
+            { id: 4, fecha: "2023-10-22", descripcion: "Transferencia recibida", categoria: "transferencia", moneda: "USD", monto: 300.00, cuentaId: 2, tipo: "ingreso" },
+            { id: 5, fecha: "2023-10-21", descripcion: "Compra en Amazon", categoria: "gasto", moneda: "USD", monto: 120.50, cuentaId: 2, tipo: "gasto" }
+        ];
+
+        // Variables para edición
+        let cuentaEditando = null;
+        let deudaEditando = null;
+        let movimientoEditando = null;
+
+        // Cargar datos desde localStorage si existen
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarDatosGuardados();
+            inicializarAplicacion();
+            configurarEventos();
+        });
+
+        // Funciones principales
+        function cargarDatosGuardados() {
+            const configGuardada = localStorage.getItem('finanzas-config');
+            const cuentasGuardadas = localStorage.getItem('finanzas-cuentas');
+            const deudasGuardadas = localStorage.getItem('finanzas-deudas');
+            const movimientosGuardados = localStorage.getItem('finanzas-movimientos');
+            
+            if (configGuardada) config = JSON.parse(configGuardada);
+            if (cuentasGuardadas) cuentas = JSON.parse(cuentasGuardadas);
+            if (deudasGuardadas) deudas = JSON.parse(deudasGuardadas);
+            if (movimientosGuardados) movimientos = JSON.parse(movimientosGuardados);
+            
+            // Actualizar nextId basado en datos cargados
+            config.nextId.cuentas = cuentas.length > 0 ? Math.max(...cuentas.map(c => c.id)) + 1 : 1;
+            config.nextId.deudas = deudas.length > 0 ? Math.max(...deudas.map(d => d.id)) + 1 : 1;
+            config.nextId.movimientos = movimientos.length > 0 ? Math.max(...movimientos.map(m => m.id)) + 1 : 1;
+        }
+
+        function guardarDatos() {
+            localStorage.setItem('finanzas-config', JSON.stringify(config));
+            localStorage.setItem('finanzas-cuentas', JSON.stringify(cuentas));
+            localStorage.setItem('finanzas-deudas', JSON.stringify(deudas));
+            localStorage.setItem('finanzas-movimientos', JSON.stringify(movimientos));
+        }
+
+        function inicializarAplicacion() {
+            actualizarTasaVisual();
+            actualizarResumen();
+            cargarCuentas();
+            cargarDeudas();
+            cargarMovimientos();
+            actualizarSelectorCuentas();
+            actualizarMonedaBase();
+        }
+
+        // Funciones de conversión de moneda
+        function convertirMoneda(monto, monedaOrigen, monedaDestino) {
+            if (monedaOrigen === monedaDestino) return monto;
+            
+            if (monedaOrigen === 'USD' && monedaDestino === 'BOB') {
+                return monto * config.tasaCambio;
+            } else if (monedaOrigen === 'BOB' && monedaDestino === 'USD') {
+                return monto / config.tasaCambio;
+            }
+            
+            return monto;
+        }
+
+        function formatearMoneda(monto, moneda) {
+            const simbolo = moneda === 'USD' ? '$' : 'Bs';
+            const clase = moneda === 'USD' ? 'currency-usd' : 'currency-bob';
+            const badgeClase = moneda === 'USD' ? 'badge-usd' : 'badge-bob';
+            
+            if (config.monedaBase === moneda) {
+                return `<span class="${clase}">${simbolo} ${monto.toFixed(2)}</span>`;
+            } else {
+                const convertido = convertirMoneda(monto, moneda, config.monedaBase);
+                return `
+                    <span class="${clase}">${simbolo} ${monto.toFixed(2)}</span>
+                    <span class="badge-moneda ${badgeClase}">${moneda}</span>
+                    <div class="conversion">≈ ${config.monedaBase === 'BOB' ? 'Bs' : '$'} ${convertido.toFixed(2)}</div>
+                `;
+            }
+        }
+
+        function obtenerMontoEnMonedaBase(monto, moneda) {
+            return convertirMoneda(monto, moneda, config.monedaBase);
+        }
+
+        // Actualizar resumen
+        function actualizarResumen() {
+            // Calcular saldo total en moneda base
+            let saldoTotal = 0;
+            cuentas.forEach(cuenta => {
+                saldoTotal += obtenerMontoEnMonedaBase(cuenta.saldo, cuenta.moneda);
+            });
+            
+            const simboloBase = config.monedaBase === 'USD' ? '$' : 'Bs';
+            const claseBase = config.monedaBase === 'USD' ? 'currency-usd' : 'currency-bob';
+            
+            document.getElementById('saldo-total').innerHTML = 
+                `${simboloBase} ${saldoTotal.toFixed(2)} <span class="currency ${claseBase}">${config.monedaBase}</span>`;
+            
+            // Calcular saldo en USD y BOB para mostrar ambos
+            const saldoTotalBOB = config.monedaBase === 'BOB' ? saldoTotal : convertirMoneda(saldoTotal, 'USD', 'BOB');
+            const saldoTotalUSD = config.monedaBase === 'USD' ? saldoTotal : convertirMoneda(saldoTotal, 'BOB', 'USD');
+            
+            document.getElementById('saldo-total-usd').textContent = 
+                `${config.monedaBase === 'BOB' ? `$${saldoTotalUSD.toFixed(2)} USD` : `Bs ${saldoTotalBOB.toFixed(2)} BOB`}`;
+            
+            // Calcular saldo bancario
+            let saldoBancos = 0;
+            cuentas.forEach(cuenta => {
+                if (cuenta.tipo === 'bancaria' || cuenta.tipo === 'digital') {
+                    saldoBancos += obtenerMontoEnMonedaBase(cuenta.saldo, cuenta.moneda);
+                }
+            });
+            
+            document.getElementById('saldo-bancos').innerHTML = 
+                `${simboloBase} ${saldoBancos.toFixed(2)} <span class="currency ${claseBase}">${config.monedaBase}</span>`;
+            
+            const saldoBancosUSD = config.monedaBase === 'USD' ? saldoBancos : convertirMoneda(saldoBancos, 'BOB', 'USD');
+            const saldoBancosBOB = config.monedaBase === 'BOB' ? saldoBancos : convertirMoneda(saldoBancos, 'USD', 'BOB');
+            
+            document.getElementById('saldo-bancos-usd').textContent = 
+                `${config.monedaBase === 'BOB' ? `$${saldoBancosUSD.toFixed(2)} USD` : `Bs ${saldoBancosBOB.toFixed(2)} BOB`}`;
+            
+            // Calcular total de deudas
+            let totalDeudas = 0;
+            deudas.forEach(deuda => {
+                const montoBase = obtenerMontoEnMonedaBase(deuda.monto, deuda.moneda);
+                if (deuda.tipo === 'debo') {
+                    totalDeudas += montoBase;
+                } else {
+                    totalDeudas -= montoBase;
+                }
+            });
+            
+            const elementoDeudas = document.getElementById('total-deudas');
+            elementoDeudas.innerHTML = 
+                `${simboloBase} ${Math.abs(totalDeudas).toFixed(2)} <span class="currency ${claseBase}">${config.monedaBase}</span>`;
+            
+            const totalDeudasUSD = config.monedaBase === 'USD' ? totalDeudas : convertirMoneda(totalDeudas, 'BOB', 'USD');
+            const totalDeudasBOB = config.monedaBase === 'BOB' ? totalDeudas : convertirMoneda(totalDeudas, 'USD', 'BOB');
+            
+            document.getElementById('total-deudas-usd').textContent = 
+                `${config.monedaBase === 'BOB' ? `$${Math.abs(totalDeudasUSD).toFixed(2)} USD` : `Bs ${Math.abs(totalDeudasBOB).toFixed(2)} BOB`}`;
+            
+            // Cambiar color según si debes o te deben
+            if (totalDeudas > 0) {
+                elementoDeudas.parentElement.parentElement.className = 'card negative';
+            } else if (totalDeudas < 0) {
+                elementoDeudas.parentElement.parentElement.className = 'card positive';
+            } else {
+                elementoDeudas.parentElement.parentElement.className = 'card warning';
+            }
+        }
+
+        // Cargar datos en tablas
+        function cargarCuentas() {
+            const tbody = document.getElementById('lista-cuentas');
+            tbody.innerHTML = '';
+            
+            cuentas.forEach(cuenta => {
+                const tipoTexto = cuenta.tipo === 'bancaria' ? 'Cuenta bancaria' : 
+                                 cuenta.tipo === 'digital' ? 'Billetera digital' : 
+                                 cuenta.tipo === 'efectivo' ? 'Efectivo' :
+                                 cuenta.tipo === 'inversion' ? 'Inversión' : 'Otro';
+                
+                const saldoBase = obtenerMontoEnMonedaBase(cuenta.saldo, cuenta.moneda);
+                const simboloBase = config.monedaBase === 'USD' ? '$' : 'Bs';
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${cuenta.nombre}</td>
+                    <td>${tipoTexto}</td>
+                    <td><span class="badge-moneda ${cuenta.moneda === 'USD' ? 'badge-usd' : 'badge-bob'}">${cuenta.moneda}</span></td>
+                    <td>${formatearMoneda(cuenta.saldo, cuenta.moneda)}</td>
+                    <td><strong>${simboloBase} ${saldoBase.toFixed(2)}</strong></td>
+                    <td class="action-cell">
+                        <button class="edit-btn" onclick="editarCuenta(${cuenta.id})" title="Editar cuenta">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="delete-btn" onclick="eliminarCuenta(${cuenta.id})" title="Eliminar cuenta">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function cargarDeudas() {
+            const tbody = document.getElementById('lista-deudas');
+            tbody.innerHTML = '';
+            
+            deudas.forEach(deuda => {
+                const tipoTexto = deuda.tipo === 'debo' ? 'Yo debo' : 'Me deben';
+                const tipoClase = deuda.tipo === 'debo' ? 'deuda' : 'prestamo';
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${deuda.descripcion}</td>
+                    <td><span class="status ${tipoClase}">${tipoTexto}</span></td>
+                    <td>${deuda.persona}</td>
+                    <td>${formatearMoneda(deuda.monto, deuda.moneda)}</td>
+                    <td><span class="badge-moneda ${deuda.moneda === 'USD' ? 'badge-usd' : 'badge-bob'}">${deuda.moneda}</span></td>
+                    <td>${deuda.fecha}</td>
+                    <td class="action-cell">
+                        <button class="edit-btn" onclick="editarDeuda(${deuda.id})" title="Editar deuda">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="delete-btn" onclick="eliminarDeuda(${deuda.id})" title="Eliminar deuda">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function cargarMovimientos() {
+            const tbody = document.getElementById('lista-movimientos');
+            tbody.innerHTML = '';
+            
+            // Ordenar movimientos por fecha (más reciente primero)
+            const movimientosOrdenados = [...movimientos].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+            
+            movimientosOrdenados.forEach(movimiento => {
+                const cuenta = cuentas.find(c => c.id === movimiento.cuentaId);
+                const nombreCuenta = cuenta ? cuenta.nombre : 'Cuenta no encontrada';
+                const tipoClase = movimiento.tipo === 'ingreso' ? 'positive' : 
+                                 movimiento.tipo === 'gasto' ? 'negative' : '';
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${movimiento.fecha}</td>
+                    <td>${movimiento.descripcion}</td>
+                    <td>${movimiento.categoria}</td>
+                    <td class="${tipoClase}">${formatearMoneda(movimiento.monto, movimiento.moneda)}</td>
+                    <td><span class="badge-moneda ${movimiento.moneda === 'USD' ? 'badge-usd' : 'badge-bob'}">${movimiento.moneda}</span></td>
+                    <td>${nombreCuenta}</td>
+                    <td class="action-cell">
+                        <button class="edit-btn" onclick="editarMovimiento(${movimiento.id})" title="Editar movimiento">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="delete-btn" onclick="eliminarMovimiento(${movimiento.id})" title="Eliminar movimiento">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Funciones para formularios
+        function actualizarSelectorCuentas() {
+            const select = document.getElementById('cuenta-movimiento');
+            select.innerHTML = '';
+            
+            cuentas.forEach(cuenta => {
+                const option = document.createElement('option');
+                option.value = cuenta.id;
+                option.textContent = `${cuenta.nombre} (${cuenta.moneda} ${cuenta.saldo.toFixed(2)})`;
+                select.appendChild(option);
+            });
+        }
+
+        function actualizarMonedaBase() {
+            const selector = document.getElementById('moneda-base');
+            selector.value = config.monedaBase;
+        }
+
+        function actualizarTasaVisual() {
+            const tasa = config.tasaCambio.toFixed(2);
+            document.getElementById('tasa-actual').textContent = `1 USD = ${tasa} BOB`;
+            document.getElementById('tasa-footer').textContent = `1 USD = ${tasa} BOB`;
+        }
+
+        // Funciones de edición
+        function editarCuenta(id) {
+            const cuenta = cuentas.find(c => c.id === id);
+            if (!cuenta) return;
+            
+            cuentaEditando = cuenta;
+            document.getElementById('titulo-modal-cuenta').textContent = 'Editar Cuenta';
+            document.getElementById('nombre-cuenta').value = cuenta.nombre;
+            document.getElementById('tipo-cuenta').value = cuenta.tipo;
+            document.getElementById('moneda-cuenta').value = cuenta.moneda;
+            document.getElementById('saldo-cuenta').value = cuenta.saldo;
+            
+            abrirModal('modal-cuenta');
+        }
+
+        function editarDeuda(id) {
+            const deuda = deudas.find(d => d.id === id);
+            if (!deuda) return;
+            
+            deudaEditando = deuda;
+            document.getElementById('titulo-modal-deuda').textContent = 'Editar Deuda/Préstamo';
+            document.getElementById('descripcion-deuda').value = deuda.descripcion;
+            document.getElementById('tipo-deuda').value = deuda.tipo;
+            document.getElementById('persona-deuda').value = deuda.persona;
+            document.getElementById('moneda-deuda').value = deuda.moneda;
+            document.getElementById('monto-deuda').value = deuda.monto;
+            document.getElementById('fecha-deuda').value = deuda.fecha;
+            
+            abrirModal('modal-deuda');
+        }
+
+        function editarMovimiento(id) {
+            const movimiento = movimientos.find(m => m.id === id);
+            if (!movimiento) return;
+            
+            movimientoEditando = movimiento;
+            document.getElementById('titulo-modal-movimiento').textContent = 'Editar Movimiento';
+            document.getElementById('descripcion-movimiento').value = movimiento.descripcion;
+            document.getElementById('categoria-movimiento').value = movimiento.categoria;
+            document.getElementById('moneda-movimiento').value = movimiento.moneda;
+            document.getElementById('monto-movimiento').value = movimiento.monto;
+            document.getElementById('cuenta-movimiento').value = movimiento.cuentaId;
+            document.getElementById('fecha-movimiento').value = movimiento.fecha;
+            
+            abrirModal('modal-movimiento');
+        }
+
+        // Funciones de eliminación
+        function eliminarCuenta(id) {
+            if (confirm('¿Estás seguro de que quieres eliminar esta cuenta? También se eliminarán los movimientos asociados.')) {
+                // Eliminar movimientos asociados a esta cuenta
+                movimientos = movimientos.filter(m => m.cuentaId !== id);
+                
+                // Eliminar la cuenta
+                cuentas = cuentas.filter(c => c.id !== id);
+                
+                guardarDatos();
+                cargarCuentas();
+                cargarMovimientos();
+                actualizarResumen();
+                actualizarSelectorCuentas();
+            }
+        }
+
+        function eliminarDeuda(id) {
+            if (confirm('¿Estás seguro de que quieres eliminar esta deuda?')) {
+                deudas = deudas.filter(d => d.id !== id);
+                guardarDatos();
+                cargarDeudas();
+                actualizarResumen();
+            }
+        }
+
+        function eliminarMovimiento(id) {
+            if (confirm('¿Estás seguro de que quieres eliminar este movimiento?')) {
+                const movimiento = movimientos.find(m => m.id === id);
+                if (movimiento) {
+                    // Revertir el efecto del movimiento en la cuenta
+                    const cuenta = cuentas.find(c => c.id === movimiento.cuentaId);
+                    if (cuenta) {
+                        if (movimiento.categoria === 'ingreso') {
+                            cuenta.saldo -= movimiento.monto;
+                        } else if (movimiento.categoria === 'gasto') {
+                            cuenta.saldo += movimiento.monto;
+                        }
+                    }
+                }
+                
+                movimientos = movimientos.filter(m => m.id !== id);
+                guardarDatos();
+                cargarMovimientos();
+                cargarCuentas();
+                actualizarResumen();
+            }
+        }
+
+        // Funciones para modales
+        function abrirModal(modalId) {
+            document.getElementById(modalId).style.display = 'flex';
+        }
+
+        function cerrarModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            resetearFormularios();
+        }
+
+        function resetearFormularios() {
+            cuentaEditando = null;
+            deudaEditando = null;
+            movimientoEditando = null;
+            
+            // Resetear formulario de cuenta
+            document.getElementById('titulo-modal-cuenta').textContent = 'Agregar Nueva Cuenta';
+            document.getElementById('nombre-cuenta').value = '';
+            document.getElementById('tipo-cuenta').value = 'bancaria';
+            document.getElementById('moneda-cuenta').value = 'BOB';
+            document.getElementById('saldo-cuenta').value = '';
+            
+            // Resetear formulario de deuda
+            document.getElementById('titulo-modal-deuda').textContent = 'Agregar Deuda/Préstamo';
+            document.getElementById('descripcion-deuda').value = '';
+            document.getElementById('tipo-deuda').value = 'debo';
+            document.getElementById('persona-deuda').value = '';
+            document.getElementById('moneda-deuda').value = 'BOB';
+            document.getElementById('monto-deuda').value = '';
+            document.getElementById('fecha-deuda').value = new Date().toISOString().split('T')[0];
+            
+            // Resetear formulario de movimiento
+            document.getElementById('titulo-modal-movimiento').textContent = 'Agregar Movimiento';
+            document.getElementById('descripcion-movimiento').value = '';
+            document.getElementById('categoria-movimiento').value = 'ingreso';
+            document.getElementById('moneda-movimiento').value = 'BOB';
+            document.getElementById('monto-movimiento').value = '';
+            document.getElementById('fecha-movimiento').value = new Date().toISOString().split('T')[0];
+        }
+
+        // Configurar eventos
+        function configurarEventos() {
+            // Tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-tab');
+                    
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    
+                    tab.classList.add('active');
+                    document.getElementById(tabId).classList.add('active');
+                });
+            });
+
+            // Selector de moneda base
+            document.getElementById('moneda-base').addEventListener('change', function() {
+                config.monedaBase = this.value;
+                guardarDatos();
+                actualizarResumen();
+                cargarCuentas();
+                cargarDeudas();
+                cargarMovimientos();
+            });
+
+            // Botones para abrir modales
+            document.getElementById('agregar-cuenta-btn').addEventListener('click', () => {
+                resetearFormularios();
+                abrirModal('modal-cuenta');
+            });
+
+            document.getElementById('agregar-deuda-btn').addEventListener('click', () => {
+                resetearFormularios();
+                document.getElementById('fecha-deuda').value = new Date().toISOString().split('T')[0];
+                abrirModal('modal-deuda');
+            });
+
+            document.getElementById('agregar-movimiento-btn').addEventListener('click', () => {
+                resetearFormularios();
+                document.getElementById('fecha-movimiento').value = new Date().toISOString().split('T')[0];
+                abrirModal('modal-movimiento');
+            });
+
+            // Botón configurar tasa
+            document.getElementById('configurar-tasa').addEventListener('click', () => {
+                document.getElementById('tasa-usd-bob').value = config.tasaCambio;
+                abrirModal('modal-tasa');
+            });
+
+            // Guardar cuenta
+            document.getElementById('guardar-cuenta').addEventListener('click', function() {
+                const nombre = document.getElementById('nombre-cuenta').value.trim();
+                const tipo = document.getElementById('tipo-cuenta').value;
+                const moneda = document.getElementById('moneda-cuenta').value;
+                const saldo = parseFloat(document.getElementById('saldo-cuenta').value);
+                
+                if (!nombre || isNaN(saldo)) {
+                    alert('Por favor completa todos los campos correctamente');
+                    return;
+                }
+                
+                if (cuentaEditando) {
+                    // Actualizar cuenta existente
+                    cuentaEditando.nombre = nombre;
+                    cuentaEditando.tipo = tipo;
+                    cuentaEditando.moneda = moneda;
+                    cuentaEditando.saldo = saldo;
+                } else {
+                    // Crear nueva cuenta
+                    const nuevaCuenta = {
+                        id: config.nextId.cuentas++,
+                        nombre,
+                        tipo,
+                        moneda,
+                        saldo
+                    };
+                    cuentas.push(nuevaCuenta);
+                }
+                
+                guardarDatos();
+                cargarCuentas();
+                actualizarResumen();
+                actualizarSelectorCuentas();
+                cerrarModal('modal-cuenta');
+                alert(cuentaEditando ? 'Cuenta actualizada exitosamente' : 'Cuenta agregada exitosamente');
+            });
+
+            // Guardar deuda
+            document.getElementById('guardar-deuda').addEventListener('click', function() {
+                const descripcion = document.getElementById('descripcion-deuda').value.trim();
+                const tipo = document.getElementById('tipo-deuda').value;
+                const persona = document.getElementById('persona-deuda').value.trim();
+                const moneda = document.getElementById('moneda-deuda').value;
+                const monto = parseFloat(document.getElementById('monto-deuda').value);
+                const fecha = document.getElementById('fecha-deuda').value;
+                
+                if (!descripcion || !persona || isNaN(monto) || !fecha) {
+                    alert('Por favor completa todos los campos correctamente');
+                    return;
+                }
+                
+                if (deudaEditando) {
+                    // Actualizar deuda existente
+                    deudaEditando.descripcion = descripcion;
+                    deudaEditando.tipo = tipo;
+                    deudaEditando.persona = persona;
+                    deudaEditando.moneda = moneda;
+                    deudaEditando.monto = monto;
+                    deudaEditando.fecha = fecha;
+                } else {
+                    // Crear nueva deuda
+                    const nuevaDeuda = {
+                        id: config.nextId.deudas++,
+                        descripcion,
+                        tipo,
+                        persona,
+                        moneda,
+                        monto,
+                        fecha
+                    };
+                    deudas.push(nuevaDeuda);
+                }
+                
+                guardarDatos();
+                cargarDeudas();
+                actualizarResumen();
+                cerrarModal('modal-deuda');
+                alert(deudaEditando ? 'Deuda actualizada exitosamente' : 'Deuda agregada exitosamente');
+            });
+
+            // Guardar movimiento
+            document.getElementById('guardar-movimiento').addEventListener('click', function() {
+                const descripcion = document.getElementById('descripcion-movimiento').value.trim();
+                const categoria = document.getElementById('categoria-movimiento').value;
+                const moneda = document.getElementById('moneda-movimiento').value;
+                const monto = parseFloat(document.getElementById('monto-movimiento').value);
+                const cuentaId = parseInt(document.getElementById('cuenta-movimiento').value);
+                const fecha = document.getElementById('fecha-movimiento').value;
+                
+                if (!descripcion || isNaN(monto) || !cuentaId || !fecha) {
+                    alert('Por favor completa todos los campos correctamente');
+                    return;
+                }
+                
+                const cuenta = cuentas.find(c => c.id === cuentaId);
+                if (!cuenta) {
+                    alert('Cuenta no encontrada');
+                    return;
+                }
+                
+                if (movimientoEditando) {
+                    // Revertir movimiento anterior
+                    if (movimientoEditando.categoria === 'ingreso') {
+                        cuenta.saldo -= movimientoEditando.monto;
+                    } else if (movimientoEditando.categoria === 'gasto') {
+                        cuenta.saldo += movimientoEditando.monto;
+                    }
+                    
+                    // Actualizar movimiento
+                    movimientoEditando.descripcion = descripcion;
+                    movimientoEditando.categoria = categoria;
+                    movimientoEditando.moneda = moneda;
+                    movimientoEditando.monto = monto;
+                    movimientoEditando.cuentaId = cuentaId;
+                    movimientoEditando.fecha = fecha;
+                    movimientoEditando.tipo = categoria;
+                } else {
+                    // Crear nuevo movimiento
+                    const nuevoMovimiento = {
+                        id: config.nextId.movimientos++,
+                        fecha,
+                        descripcion,
+                        categoria,
+                        moneda,
+                        monto,
+                        cuentaId,
+                        tipo: categoria
+                    };
+                    movimientos.push(nuevoMovimiento);
+                }
+                
+                // Aplicar nuevo movimiento a la cuenta
+                if (categoria === 'ingreso') {
+                    cuenta.saldo += monto;
+                } else if (categoria === 'gasto') {
+                    cuenta.saldo -= monto;
+                }
+                
+                guardarDatos();
+                cargarMovimientos();
+                cargarCuentas();
+                actualizarResumen();
+                actualizarSelectorCuentas();
+                cerrarModal('modal-movimiento');
+                alert(movimientoEditando ? 'Movimiento actualizado exitosamente' : 'Movimiento agregado exitosamente');
+            });
+
+            // Guardar tasa de cambio
+            document.getElementById('guardar-tasa').addEventListener('click', function() {
+                const tasa = parseFloat(document.getElementById('tasa-usd-bob').value);
+                
+                if (isNaN(tasa) || tasa <= 0) {
+                    alert('Por favor ingresa una tasa de cambio válida');
+                    return;
+                }
+                
+                config.tasaCambio = tasa;
+                guardarDatos();
+                actualizarTasaVisual();
+                actualizarResumen();
+                cargarCuentas();
+                cargarDeudas();
+                cargarMovimientos();
+                cerrarModal('modal-tasa');
+                alert('Tasa de cambio actualizada exitosamente');
+            });
+
+            // Exportar a Excel
+            document.getElementById('exportar-excel').addEventListener('click', exportarAExcel);
+            
+            // Reiniciar datos
+            document.getElementById('reiniciar-datos').addEventListener('click', function() {
+                if (confirm('¿Estás seguro de que quieres restablecer los datos de ejemplo? Esto eliminará todos los datos actuales.')) {
+                    localStorage.clear();
+                    location.reload();
+                }
+            });
+
+            // Cerrar modales
+            document.querySelectorAll('.close-modal').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const modal = this.closest('.modal');
+                    cerrarModal(modal.id);
+                });
+            });
+
+            // Cerrar modal al hacer clic fuera
+            document.querySelectorAll('.modal').forEach(modal => {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === this) {
+                        cerrarModal(this.id);
+                    }
+                });
+            });
+
+            // Establecer fechas por defecto
+            const hoy = new Date().toISOString().split('T')[0];
+            document.getElementById('fecha-deuda').value = hoy;
+            document.getElementById('fecha-movimiento').value = hoy;
+        }
+
+        // Exportar a Excel
+        function exportarAExcel() {
+            const wb = XLSX.utils.book_new();
+            
+            // Hoja para cuentas
+            const wsCuentas = XLSX.utils.json_to_sheet(cuentas.map(c => ({
+                "Nombre": c.nombre,
+                "Tipo": c.tipo === 'bancaria' ? 'Cuenta bancaria' : 
+                       c.tipo === 'digital' ? 'Billetera digital' : 
+                       c.tipo === 'efectivo' ? 'Efectivo' :
+                       c.tipo === 'inversion' ? 'Inversión' : 'Otro',
+                "Moneda": c.moneda,
+                "Saldo": c.saldo,
+                "Saldo en BOB": obtenerMontoEnMonedaBase(c.saldo, c.moneda)
+            })));
+            XLSX.utils.book_append_sheet(wb, wsCuentas, "Cuentas");
+            
+            // Hoja para deudas
+            const wsDeudas = XLSX.utils.json_to_sheet(deudas.map(d => ({
+                "Descripción": d.descripcion,
+                "Tipo": d.tipo === 'debo' ? 'Yo debo' : 'Me deben',
+                "Persona/Entidad": d.persona,
+                "Moneda": d.moneda,
+                "Monto": d.monto,
+                "Monto en BOB": obtenerMontoEnMonedaBase(d.monto, d.moneda),
+                "Fecha": d.fecha
+            })));
+            XLSX.utils.book_append_sheet(wb, wsDeudas, "Deudas y Préstamos");
+            
+            // Hoja para movimientos
+            const wsMovimientos = XLSX.utils.json_to_sheet(movimientos.map(m => {
+                const cuenta = cuentas.find(c => c.id === m.cuentaId);
+                return {
+                    "Fecha": m.fecha,
+                    "Descripción": m.descripcion,
+                    "Categoría": m.categoria,
+                    "Moneda": m.moneda,
+                    "Monto": m.monto,
+                    "Monto en BOB": obtenerMontoEnMonedaBase(m.monto, m.moneda),
+                    "Tipo": m.tipo,
+                    "Cuenta": cuenta ? cuenta.nombre : 'No encontrada'
+                };
+            }));
+            XLSX.utils.book_append_sheet(wb, wsMovimientos, "Movimientos");
+            
+            // Hoja de configuración
+            const wsConfig = XLSX.utils.json_to_sheet([{
+                "Moneda base": config.monedaBase,
+                "Tasa de cambio USD a BOB": config.tasaCambio,
+                "Fecha de exportación": new Date().toISOString().split('T')[0]
+            }]);
+            XLSX.utils.book_append_sheet(wb, wsConfig, "Configuración");
+            
+            // Generar archivo Excel
+            const fecha = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(wb, `finanzas_multi_moneda_${fecha}.xlsx`);
+        }
+
+        // Hacer funciones disponibles globalmente
+        window.editarCuenta = editarCuenta;
+        window.editarDeuda = editarDeuda;
+        window.editarMovimiento = editarMovimiento;
+        window.eliminarCuenta = eliminarCuenta;
+        window.eliminarDeuda = eliminarDeuda;
+        window.eliminarMovimiento = eliminarMovimiento;
+    </script>
+</body>
+</html>
